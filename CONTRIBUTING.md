@@ -11,6 +11,7 @@ Thanks for your interest! 🎉
 2. Make your changes and check that the project still type-checks, lints and builds (there is no test suite yet):
    ```sh
    npm ci
+   npx next typegen
    npx tsc --noEmit
    npm run lint
    npm run build
