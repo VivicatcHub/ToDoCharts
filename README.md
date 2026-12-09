@@ -9,7 +9,7 @@
 
 A habit tracker with a monthly grid, a daily progress chart and per-habit stats. Data stays in your browser (`localStorage`), with an optional Google Drive backup.
 
-**Live:** https://to-do-charts.vercel.app
+**Live:** https://todo.fdh.lol
 
 <p align="center">
   <img src="docs/screenshots/desktop.png" alt="Desktop view: stats, daily progress chart and month grid" width="72%">
