@@ -6,6 +6,8 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
+// The access token lives in sessionStorage (cleared when the tab closes) so a
+// script injected into the page can't read a long-lived copy from localStorage.
 const TOKEN_KEY = "todocharts.google.token";
 const MIN_REMAINING_MS = 60 * 1000;
 
@@ -24,16 +26,16 @@ export function setAccessToken(token: string, expiresInSeconds?: number): void {
       token,
       expiresAt: Date.now() + expiresInSeconds * 1000,
     };
-    localStorage.setItem(TOKEN_KEY, JSON.stringify(stored));
+    sessionStorage.setItem(TOKEN_KEY, JSON.stringify(stored));
   } else {
-    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
   }
 }
 
 export function clearAccessToken(): void {
   accessToken = null;
   if (typeof window !== "undefined") {
-    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
   }
 }
 
@@ -44,7 +46,9 @@ export function getStoredAccessToken(): {
   if (typeof window === "undefined") {
     return null;
   }
-  const raw = localStorage.getItem(TOKEN_KEY);
+  // Tokens used to be kept in localStorage: drop any leftover copy.
+  localStorage.removeItem(TOKEN_KEY);
+  const raw = sessionStorage.getItem(TOKEN_KEY);
   if (!raw) {
     return null;
   }
@@ -54,12 +58,12 @@ export function getStoredAccessToken(): {
       typeof stored.token !== "string" ||
       typeof stored.expiresAt !== "number"
     ) {
-      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
       return null;
     }
     const remainingMs = stored.expiresAt - Date.now();
     if (remainingMs < MIN_REMAINING_MS) {
-      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
       return null;
     }
     accessToken = stored.token;
@@ -68,7 +72,7 @@ export function getStoredAccessToken(): {
       expiresInSeconds: Math.floor(remainingMs / 1000),
     };
   } catch {
-    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
     return null;
   }
 }
