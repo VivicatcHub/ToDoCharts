@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Completions, Habit, UpdateInfo } from "@/lib/types";
 import {
   clearAccessToken,
@@ -98,14 +98,45 @@ function formatClock(iso: string | null): string | null {
   })} at ${time}`;
 }
 
-export default function GoogleDriveSettings({
+const GOOGLE_DRIVE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID;
+
+export default function GoogleDriveSettings(props: Props) {
+  if (!GOOGLE_DRIVE_CLIENT_ID) {
+    return (
+      <section className="drive-card">
+        <div className="drive-head">
+          <span className="drive-logo">{DRIVE_ICON}</span>
+          <span className="drive-head-text">
+            <span className="drive-title">Google Drive backup</span>
+            <span className="drive-sub">
+              Drive sync is not configured on this deployment.
+            </span>
+          </span>
+          <span className="status-pill idle">
+            <span className="status-dot" />
+            Unavailable
+          </span>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <ConfiguredGoogleDriveSettings
+      {...props}
+      clientId={GOOGLE_DRIVE_CLIENT_ID}
+    />
+  );
+}
+
+function ConfiguredGoogleDriveSettings({
+  clientId,
   habits,
   setHabits,
   completions,
   setCompletions,
   updateInfo,
   setUpdateInfo,
-}: Props) {
+}: Props & { clientId: string }) {
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -253,6 +284,20 @@ export default function GoogleDriveSettings({
       }
 
       if (isDifferentUser) {
+        const hasLocalData =
+          habitsRef.current.length > 0 ||
+          Object.keys(completionsRef.current).length > 0;
+        const confirmed =
+          !hasLocalData ||
+          window.confirm(
+            `Switch to ${email}? The habits on this device will be replaced ` +
+              `by this account's Drive backup (or cleared if it has none). ` +
+              `Cancel to keep them and stay signed out.`,
+          );
+        if (!confirmed) {
+          handleChangeUser();
+          return;
+        }
         await reconcileForNewUser();
       } else {
         await reconcile();
@@ -304,7 +349,7 @@ export default function GoogleDriveSettings({
       return;
     }
     tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
-      client_id: process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID!,
+      client_id: clientId,
       scope: GOOGLE_TOKEN_SCOPE,
       callback: (response: GoogleTokenResponse) => {
         clearConnectTimeout();
@@ -362,10 +407,16 @@ export default function GoogleDriveSettings({
     tokenClientRef.current?.requestAccessToken(overrideConfig);
   }
 
-  useEffect(() => {
+  const initializeOnMount = useEffectEvent(() => {
     if (window.google) {
       initializeGoogleClient();
     }
+  });
+  const pushLocalFromEffect = useEffectEvent(() => pushLocal());
+  const reconcileFromEffect = useEffectEvent(() => reconcile());
+
+  useEffect(() => {
+    initializeOnMount();
     return () => {
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
@@ -419,7 +470,7 @@ export default function GoogleDriveSettings({
     }
 
     const timeout = setTimeout(() => {
-      pushLocal().catch((err) => {
+      pushLocalFromEffect().catch((err) => {
         console.error(err);
         setSyncError("Sync failed, will retry.");
       });
@@ -432,7 +483,7 @@ export default function GoogleDriveSettings({
       return;
     }
     const interval = setInterval(() => {
-      reconcile().catch((err) => {
+      reconcileFromEffect().catch((err) => {
         console.error(err);
         setSyncError("Sync failed, will retry.");
       });
